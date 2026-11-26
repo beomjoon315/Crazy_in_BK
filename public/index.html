@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>마니또 우편함 💌</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Jua&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="theme-night">
+  <div id="snow" aria-hidden="true"></div>
+
+  <main id="app">
+    <!-- ===== 로그인 / 최초 등록 ===== -->
+    <section id="view-home" class="view" hidden>
+      <div class="hero">
+        <div class="hero-mailbox">📮</div>
+        <h1>마니또 우편함</h1>
+        <p class="sub">실명으로 로그인하면 내 우편함이 생겨요.<br />참여자들의 우편함에 <b>익명</b>으로 편지를 남길 수 있어요.<br />편지는 공개일이 되어야 열어볼 수 있어요!</p>
+      </div>
+
+      <form id="login-form" class="card">
+        <h2>로그인 / 처음 등록</h2>
+        <label>실명 <small>(처음이면 그대로 등록돼요)</small>
+          <input name="name" maxlength="20" placeholder="예) 김민수" required autocomplete="username" />
+        </label>
+        <label>비밀번호 <small>(4자 이상)</small>
+          <input name="password" type="password" minlength="4" placeholder="4자 이상" required autocomplete="current-password" />
+        </label>
+        <label>편지 공개일 <small>(최초 등록 시에만 적용)</small>
+          <input name="revealAt" type="date" required />
+        </label>
+        <div class="field">
+          <span>우편함 테마 <small>(최초 등록 시에만 적용)</small></span>
+          <div class="theme-pick">
+            <label><input type="radio" name="theme" value="night" checked /><span class="sw sw-night">별밤</span></label>
+            <label><input type="radio" name="theme" value="snow" /><span class="sw sw-snow">눈꽃</span></label>
+            <label><input type="radio" name="theme" value="cocoa" /><span class="sw sw-cocoa">코코아</span></label>
+          </div>
+        </div>
+        <button class="btn btn-primary" type="submit">들어가기 🎁</button>
+      </form>
+
+      <a class="admin-entry" href="/admin">관리자</a>
+    </section>
+
+    <!-- ===== 참여자 우편함 목록 ===== -->
+    <section id="view-lobby" class="view" hidden>
+      <header class="board-head">
+        <h1>참여자 우편함</h1>
+        <p class="sub"><span id="me-name"></span>님, 환영해요!</p>
+        <p class="hint-inline">내 우편함은 맨 앞 · 나머지는 최근 로그인 순</p>
+      </header>
+
+      <div id="mailbox-list" class="mailbox-list"></div>
+
+      <div class="actions">
+        <button class="link-btn" id="btn-logout-lobby">로그아웃</button>
+      </div>
+    </section>
+
+    <!-- ===== 우편함 ===== -->
+    <section id="view-board" class="view" hidden>
+      <header class="board-head">
+        <button type="button" class="link-btn back-link" id="btn-back">← 목록으로</button>
+        <h1><span id="owner-name"></span>님의 우편함</h1>
+        <p id="letter-count" class="sub"></p>
+        <p id="dday" class="dday"></p>
+      </header>
+
+      <div class="garland-wrap">
+        <button class="page-btn" id="prev" aria-label="이전">‹</button>
+        <div id="garland"></div>
+        <button class="page-btn" id="next" aria-label="다음">›</button>
+      </div>
+      <p id="page-info" class="page-info"></p>
+
+      <div class="cabin" aria-hidden="true">
+        <div class="roof"></div>
+        <div class="house"><div class="win"></div><div class="door"></div><div class="win"></div></div>
+      </div>
+
+      <div class="actions" id="other-actions" hidden>
+        <button class="btn btn-primary" id="btn-write">💌 익명 편지 남기기</button>
+        <button class="btn btn-ghost" id="btn-back-2">참여자 목록</button>
+      </div>
+      <div class="actions" id="owner-actions" hidden>
+        <p class="hint-inline" id="owner-hint">내 편지는 공개일 이후에 열어볼 수 있어요.</p>
+        <button class="btn btn-ghost" id="btn-back-3">참여자 목록</button>
+        <button class="link-btn" id="btn-logout">로그아웃</button>
+      </div>
+    </section>
+
+    <section id="view-404" class="view" hidden>
+      <div class="hero"><div class="hero-mailbox">🥲</div><h1>우편함을 찾을 수 없어요</h1>
+      <button class="btn btn-primary" id="btn-404-home">처음으로</button></div>
+    </section>
+  </main>
+
+  <!-- ===== 편지 쓰기 모달 ===== -->
+  <dialog id="write-dialog">
+    <form id="write-form" method="dialog">
+      <div class="step" data-step="1">
+        <h2>편지 봉투를 골라주세요</h2>
+        <p class="hint">봉투 색</p>
+        <div id="color-pick" class="pick-row"></div>
+        <p class="hint">우표</p>
+        <div id="stamp-pick" class="pick-grid"></div>
+        <div class="preview"><div id="env-preview" class="envelope"></div></div>
+        <div class="dlg-actions">
+          <button type="button" class="btn btn-ghost" data-close>취소</button>
+          <button type="button" class="btn btn-primary" id="to-step2">다음</button>
+        </div>
+      </div>
+      <div class="step" data-step="2" hidden>
+        <h2>익명 편지 쓰기</h2>
+        <p class="hint-inline">보낸 사람은 비밀이에요. 따뜻하게 적어 주세요.</p>
+        <label>편지
+          <textarea name="content" maxlength="1000" rows="8" placeholder="따뜻한 마음을 담아 적어주세요 :)" required></textarea>
+        </label>
+        <p class="counter"><span id="char-count">0</span>/1000</p>
+        <div class="dlg-actions">
+          <button type="button" class="btn btn-ghost" id="to-step1">이전</button>
+          <button type="submit" class="btn btn-primary">편지 보내기 💌</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== 편지 읽기 모달 ===== -->
+  <dialog id="read-dialog">
+    <div class="paper">
+      <div class="paper-stamp" id="read-stamp"></div>
+      <p class="paper-to">To. <span id="read-to"></span></p>
+      <div class="paper-body" id="read-body"></div>
+      <p class="paper-from">From. <span id="read-from"></span></p>
+    </div>
+    <div class="dlg-actions"><button class="btn btn-primary" data-close>닫기</button></div>
+  </dialog>
+
+  <div id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

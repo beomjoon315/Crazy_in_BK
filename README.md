@@ -21,6 +21,14 @@ npm start        # http://localhost:3000
 - 주인 로그인 후 공개일이 지나면 봉투를 눌러 편지 읽기 (발신자 비공개)
 - 관리자(`/admin`): 모든 편지의 발신자/수신자 실명 확인, 비밀번호 설정·변경
 
-## 배포
-Render, Railway, Fly.io 같은 Node 호스팅에 올리면 됩니다.
-SQLite 파일을 쓰므로 **영구 디스크(volume)** 를 연결하고 `DB_PATH` 를 그 경로로 지정하세요.
+## 배포 (고정 주소 · 상시 접속)
+
+이 저장소의 `render.yaml` 로 [Render](https://render.com)에 올리면
+`https://manito-mailbox.onrender.com` 형태의 **고정 URL**로 언제든 접속할 수 있습니다.
+
+1. GitHub에 이 프로젝트를 push
+2. [Render Dashboard → Blueprints](https://dashboard.render.com/blueprints)에서 저장소 연결
+3. `render.yaml` 그대로 배포 (싱가포르 리전, SQLite용 Disk 포함)
+
+- 환경변수: `PORT`(자동), `DB_PATH=/var/data/manito.db`, `DEFAULT_REVEAL`
+- SQLite 데이터를 유지하려면 **Starter 플랜 + Disk** 가 필요합니다 (Free는 잠자기·데이터 유실 가능)

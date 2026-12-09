@@ -59,6 +59,7 @@ function fmtDate(s) {
 
 let allLetters = [];
 let searchTimer = null;
+let activeLetter = null;
 
 function renderList(q = '') {
   const needle = q.trim().toLowerCase();
@@ -101,6 +102,7 @@ function escapeHtml(s) {
 }
 
 function openDetail(l) {
+  activeLetter = l;
   $('#d-sender').textContent = l.sender;
   $('#d-recipient').textContent = l.recipient;
   $('#d-stamp').textContent = l.stamp;
@@ -178,6 +180,21 @@ function initForms() {
   $('#search').oninput = () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => renderList($('#search').value), 150);
+  };
+
+  $('#btn-delete-letter').onclick = async () => {
+    if (!activeLetter) return;
+    if (!window.confirm('이 편지를 영구적으로 삭제할까요? 삭제한 편지는 복구할 수 없어요.')) return;
+
+    try {
+      await api(`/api/admin/letters/${activeLetter.id}`, { method: 'DELETE' });
+      $('#detail-dialog').close();
+      activeLetter = null;
+      await loadLetters();
+      toast('편지를 삭제했어요.');
+    } catch (err) {
+      toast(err.message);
+    }
   };
 
   $('#btn-logout').onclick = async () => {

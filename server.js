@@ -411,6 +411,24 @@ app.get('/api/admin/letters', async (req, res) => {
   });
 });
 
+app.delete('/api/admin/letters/:id', async (req, res) => {
+  if (!(await authAdmin(req))) return res.status(403).json({ error: '관리자 로그인이 필요해요.' });
+
+  if (!/^[1-9]\d*$/.test(req.params.id)) {
+    return res.status(400).json({ error: '편지 번호가 올바르지 않아요.' });
+  }
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id)) return res.status(400).json({ error: '편지 번호가 올바르지 않아요.' });
+
+  const deleted = await db.prepare('DELETE FROM letters WHERE id = ? RETURNING id').get(id);
+  if (!deleted) {
+    return res.status(404).json({ error: '편지를 찾을 수 없어요.' });
+  }
+
+  publishRealtime({ type: 'mailbox-updated', reason: 'letter-deleted' });
+  res.json({ ok: true });
+});
+
 app.get('/b/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 

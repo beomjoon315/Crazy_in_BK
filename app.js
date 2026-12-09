@@ -7,6 +7,7 @@ let META = null;
 let me = null;
 let board = null;
 let page = 0;
+let realtimeSource = null;
 
 function toast(msg) {
   const t = $('#toast');
@@ -91,6 +92,10 @@ async function logout() {
   } catch {
     /* ignore */
   }
+  if (realtimeSource) {
+    realtimeSource.close();
+    realtimeSource = null;
+  }
   clearToken();
   me = null;
   board = null;
@@ -117,6 +122,7 @@ function initHome() {
       me = data.user;
       toast(data.created ? '우편함이 만들어졌어요! 🎁' : '어서 오세요! 🎅');
       go('/');
+      startRealtime();
     } catch (err) {
       toast(err.message);
     }
@@ -360,9 +366,25 @@ async function route() {
   else await loadLobby();
 }
 
+function startRealtime() {
+  if (!getToken()) return;
+  if (realtimeSource) realtimeSource.close();
+
+  realtimeSource = new EventSource(`/api/events?token=${encodeURIComponent(getToken())}`);
+  realtimeSource.onmessage = async (event) => {
+    const message = JSON.parse(event.data);
+    if (message.type !== 'mailbox-updated') return;
+
+    const m = location.pathname.match(/^\/b\/([\w-]+)/);
+    if (m) await loadBoard(m[1]);
+    else if (getToken()) await loadLobby();
+  };
+}
+
 (async function main() {
   bindUI();
   META = await api('/api/meta');
   window.addEventListener('popstate', route);
   await route();
+  startRealtime();
 })();

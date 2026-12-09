@@ -132,7 +132,7 @@ function createPersistence({ db, backupDir, keep = 48 }) {
       } catch (err) {
         console.error('[backup] SQLite 스냅샷 실패:', err.message);
       }
-    }, 1500);
+    }, 250);
     if (typeof timer.unref === 'function') timer.unref();
   }
 

@@ -276,11 +276,48 @@ function rateLimit(max, windowMs) {
   };
 }
 
+const realtimeClients = new Set();
+function publishRealtime(event) {
+  const payload = `data: ${JSON.stringify(event)}\n\n`;
+  for (const client of realtimeClients) {
+    try {
+      client.write(payload);
+    } catch {
+      realtimeClients.delete(client);
+    }
+  }
+}
+
 // ---------- app ----------
 const app = express();
 app.set('trust proxy', true);
 app.use(express.json({ limit: '20kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/api/events', (req, res) => {
+  const token = getBearer(req) || String(req.query.token || '');
+  const session = token ? db.prepare('SELECT user_id FROM sessions WHERE token = ?').get(token) : null;
+  if (!session) return res.status(401).json({ error: '로그인이 필요해요.' });
+
+  res.set({
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+  });
+  res.flushHeaders();
+  res.write(': connected\n\n');
+  realtimeClients.add(res);
+
+  const heartbeat = setInterval(() => {
+    if (!realtimeClients.has(res)) return;
+    res.write(': heartbeat\n\n');
+  }, 30_000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    realtimeClients.delete(res);
+  });
+});
 
 app.get('/api/meta', (req, res) => {
   res.json({ colors: COLORS, stamps: STAMPS, themes: THEMES, defaultReveal: DEFAULT_REVEAL });
@@ -317,6 +354,7 @@ app.post('/api/auth/login', rateLimit(20, 60_000), (req, res) => {
 
   const token = issueToken(user.id);
   store.schedule('login');
+  publishRealtime({ type: 'mailbox-updated', reason: 'login' });
   res.json({
     token,
     created,
@@ -406,6 +444,7 @@ app.post('/api/mailboxes/:id/letters', rateLimit(8, 60_000), (req, res) => {
     )
     .run(box.id, me.id, color, stamp, content);
   store.schedule('letter');
+  publishRealtime({ type: 'mailbox-updated', reason: 'letter' });
   res.json({ id: Number(r.lastInsertRowid) });
 });
 

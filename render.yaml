@@ -1,5 +1,4 @@
 # Render Blueprint — https://dashboard.render.com/blueprints
-# SQLite 데이터를 유지하려면 Starter 플랜 + Disk 가 필요합니다.
 services:
   - type: web
     name: manito-mailbox
@@ -9,16 +8,10 @@ services:
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /api/meta
-    disk:
-      name: manito-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: "22.12.0"
-      - key: DB_PATH
-        value: /var/data/manito.db
-      - key: BACKUP_DIR
-        value: /var/data/backups
+      - key: DATABASE_URL
+        sync: false
       - key: DEFAULT_REVEAL
         value: "2026-12-25"

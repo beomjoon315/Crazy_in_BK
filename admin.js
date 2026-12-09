@@ -39,7 +39,6 @@ function show(view) {
 
 function fmtDate(s) {
   if (!s) return '';
-  // SQLite datetime → 읽기 쉬운 형태
   return s.replace('T', ' ').slice(0, 16);
 }
 

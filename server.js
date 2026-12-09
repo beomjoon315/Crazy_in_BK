@@ -1,14 +1,41 @@
 // 마니또 우편함 서버 — Express + Node 내장 SQLite
+const fs = require('fs');
 const express = require('express');
 const path = require('path');
 const crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
+const { createPersistence, restoreDbFileIfMissing } = require('./backup');
 
 const PORT = process.env.PORT || 3000;
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'manito.db');
+const BACKUP_DIR = process.env.BACKUP_DIR || path.join(path.dirname(DB_PATH), 'backups');
+const BACKUP_KEEP = Number(process.env.BACKUP_KEEP || 48);
+const BACKUP_INTERVAL_MS = Number(process.env.BACKUP_INTERVAL_MS || 15 * 60 * 1000);
 const DEFAULT_REVEAL = process.env.DEFAULT_REVEAL || '2026-12-25';
 
-const db = new DatabaseSync(DB_PATH);
+restoreDbFileIfMissing(DB_PATH, BACKUP_DIR);
+
+function openDatabase() {
+  try {
+    return new DatabaseSync(DB_PATH);
+  } catch (err) {
+    console.error('[backup] 데이터베이스를 열지 못했습니다. 스냅샷으로 교체합니다.', err.message);
+    const corrupt = `${DB_PATH}.corrupt-${Date.now()}`;
+    try {
+      fs.renameSync(DB_PATH, corrupt);
+    } catch {
+      /* 손상 파일을 옮기지 못해도 스냅샷 복사를 시도 */
+    }
+    if (!restoreDbFileIfMissing(DB_PATH, BACKUP_DIR)) throw err;
+    return new DatabaseSync(DB_PATH);
+  }
+}
+
+const db = openDatabase();
+db.exec('PRAGMA journal_mode = WAL');
+db.exec('PRAGMA synchronous = FULL');
+db.exec('PRAGMA busy_timeout = 5000');
+const store = createPersistence({ db, backupDir: BACKUP_DIR, keep: BACKUP_KEEP });
 
 function migrate() {
   db.exec(`
@@ -111,7 +138,48 @@ function migrate() {
   if (tables.includes('boards')) db.exec('DROP TABLE IF EXISTS boards');
 }
 
+const beforeMigrate = store.counts();
+if (store.hasData(beforeMigrate)) {
+  try {
+    store.snapshotSqlite('pre-migrate');
+  } catch (err) {
+    console.error('[backup] 마이그레이션 전 스냅샷 실패:', err.message);
+  }
+}
+
 migrate();
+
+const afterMigrate = store.counts();
+const shrank =
+  afterMigrate.users < beforeMigrate.users ||
+  afterMigrate.letters < beforeMigrate.letters ||
+  (beforeMigrate.admin > 0 && afterMigrate.admin === 0);
+if (!store.hasData() || shrank) {
+  const snap = store.latestSnapshot();
+  const saved = store.readLatestJson();
+  const savedHasRows =
+    (saved?.users || []).length > 0 ||
+    (saved?.letters || []).length > 0 ||
+    (saved?.admin_settings || []).length > 0;
+  try {
+    if (snap && (shrank || !savedHasRows)) {
+      const restored = store.restoreFromJson(store.payloadFromSnapshot(snap));
+      if (restored) console.log(`[backup] 데이터를 스냅샷으로 복구했습니다: ${path.basename(snap)}`);
+    } else if (savedHasRows) {
+      store.restoreFromJson(saved);
+      console.log(`[backup] 데이터를 JSON 백업으로 복구했습니다. (${saved.savedAt})`);
+    }
+  } catch (err) {
+    console.error('[backup] 복구 실패:', err.message);
+  }
+}
+if (store.hasData()) {
+  try {
+    store.mirror();
+  } catch (err) {
+    console.error('[backup] 시작 백업 실패:', err.message);
+  }
+}
 
 const COLORS = ['red', 'green', 'gold', 'blue', 'pink', 'white'];
 const STAMPS = ['🎄', '⛄', '🎁', '🦌', '⭐', '🔔', '🧦', '🍪', '❄️', '🕯️', '🍫', '💌'];
@@ -247,8 +315,10 @@ app.post('/api/auth/login', rateLimit(20, 60_000), (req, res) => {
     user = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
   }
 
+  const token = issueToken(user.id);
+  store.schedule('login');
   res.json({
-    token: issueToken(user.id),
+    token,
     created,
     user: publicUser(user, user.id),
   });
@@ -257,6 +327,7 @@ app.post('/api/auth/login', rateLimit(20, 60_000), (req, res) => {
 app.post('/api/auth/logout', (req, res) => {
   const token = getBearer(req);
   if (token) db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  store.schedule('logout');
   res.json({ ok: true });
 });
 
@@ -334,6 +405,7 @@ app.post('/api/mailboxes/:id/letters', rateLimit(8, 60_000), (req, res) => {
       `INSERT INTO letters (recipient_id, sender_id, color, stamp, content) VALUES (?, ?, ?, ?, ?)`
     )
     .run(box.id, me.id, color, stamp, content);
+  store.schedule('letter');
   res.json({ id: Number(r.lastInsertRowid) });
 });
 
@@ -374,7 +446,9 @@ app.post('/api/admin/setup', rateLimit(5, 60_000), (req, res) => {
   const password = String(req.body.password ?? '');
   if (password.length < 4) return res.status(400).json({ error: '비밀번호는 4자 이상이어야 해요.' });
   setAdminPw(password);
-  res.json({ token: issueAdminToken() });
+  const token = issueAdminToken();
+  store.schedule('admin');
+  res.json({ token });
 });
 
 app.post('/api/admin/login', rateLimit(10, 60_000), (req, res) => {
@@ -396,13 +470,44 @@ app.post('/api/admin/password', rateLimit(10, 60_000), (req, res) => {
   if (next.length < 4) return res.status(400).json({ error: '새 비밀번호는 4자 이상이어야 해요.' });
   setAdminPw(next);
   db.prepare('DELETE FROM admin_sessions').run();
-  res.json({ token: issueAdminToken() });
+  const token = issueAdminToken();
+  store.schedule('admin');
+  res.json({ token });
 });
 
 app.post('/api/admin/logout', (req, res) => {
   const token = getBearer(req);
   if (token) db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(token);
+  store.schedule('admin-logout');
   res.json({ ok: true });
+});
+
+app.get('/api/admin/backup', (req, res) => {
+  if (!authAdmin(req)) return res.status(403).json({ error: '관리자 로그인이 필요해요.' });
+  const s = store.status();
+  res.json({ savedAt: s.savedAt, users: s.users, letters: s.letters, snapshots: s.snapshots });
+});
+
+app.post('/api/admin/backup', (req, res) => {
+  if (!authAdmin(req)) return res.status(403).json({ error: '관리자 로그인이 필요해요.' });
+  try {
+    const s = store.backupNow('manual');
+    res.json({ savedAt: s.savedAt, users: s.users, letters: s.letters, snapshots: store.status().snapshots });
+  } catch (err) {
+    console.error('[backup] 수동 백업 실패:', err.message);
+    res.status(500).json({ error: '백업에 실패했어요.' });
+  }
+});
+
+app.get('/api/admin/backup/download', (req, res) => {
+  if (!authAdmin(req)) return res.status(403).json({ error: '관리자 로그인이 필요해요.' });
+  try {
+    store.backupNow('download');
+    res.download(store.jsonPath(), 'manito-backup.json');
+  } catch (err) {
+    console.error('[backup] 다운로드 실패:', err.message);
+    res.status(500).json({ error: '백업 파일을 만들지 못했어요.' });
+  }
 });
 
 app.get('/api/admin/letters', (req, res) => {
@@ -450,4 +555,35 @@ app.get('/api/admin/letters', (req, res) => {
 app.get('/b/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 
-app.listen(PORT, () => console.log(`🎄 마니또 우편함: http://localhost:${PORT}`));
+const backupTimer = setInterval(() => {
+  try {
+    store.backupNow('interval');
+  } catch (err) {
+    console.error('[backup] 정기 백업 실패:', err.message);
+  }
+}, BACKUP_INTERVAL_MS);
+if (typeof backupTimer.unref === 'function') backupTimer.unref();
+
+let backupFlushed = false;
+function flushBackup() {
+  if (backupFlushed) return;
+  backupFlushed = true;
+  try {
+    store.backupNow('shutdown');
+  } catch (err) {
+    console.error('[backup] 종료 백업 실패:', err.message);
+  }
+}
+process.on('SIGTERM', () => {
+  flushBackup();
+  process.exit(0);
+});
+process.on('SIGINT', () => {
+  flushBackup();
+  process.exit(0);
+});
+
+app.listen(PORT, () => {
+  console.log(`🎄 마니또 우편함: http://localhost:${PORT}`);
+  console.log(`[backup] 저장 위치: ${BACKUP_DIR}`);
+});

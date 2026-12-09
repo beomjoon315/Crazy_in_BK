@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>관리자 · 마니또 우편함</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Jua&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="theme-night admin-page">
+  <div id="snow" aria-hidden="true"></div>
+
+  <main id="app">
+    <section id="view-gate" class="view" hidden>
+      <div class="hero">
+        <div class="hero-mailbox">🗝️</div>
+        <h1>관리자</h1>
+        <p class="sub" id="gate-sub">편지 발신·수신 <b>실명</b>을 확인하려면<br />관리자 비밀번호가 필요해요.</p>
+      </div>
+
+      <form id="setup-form" class="card" hidden>
+        <h2>관리자 비밀번호 설정</h2>
+        <p class="hint-inline">처음 한 번만 설정하면 돼요. 잊지 않게 잘 보관해 주세요.</p>
+        <label>비밀번호 <small>(4자 이상)</small>
+          <input name="password" type="password" minlength="4" required autocomplete="new-password" />
+        </label>
+        <label>비밀번호 확인
+          <input name="password2" type="password" minlength="4" required autocomplete="new-password" />
+        </label>
+        <button class="btn btn-primary" type="submit">설정하고 들어가기</button>
+      </form>
+
+      <form id="login-form" class="card" hidden>
+        <h2>관리자 로그인</h2>
+        <label>비밀번호
+          <input name="password" type="password" required autocomplete="current-password" />
+        </label>
+        <button class="btn btn-primary" type="submit">로그인</button>
+      </form>
+
+      <a class="link-btn" href="/">← 우편함으로 돌아가기</a>
+    </section>
+
+    <section id="view-dash" class="view" hidden>
+      <header class="board-head">
+        <h1>편지 관리</h1>
+        <p class="sub">발신자 · 수신자 <b>실명</b>이 표시됩니다</p>
+        <p class="sub" id="dash-count">불러오는 중…</p>
+      </header>
+
+      <div class="admin-toolbar card">
+        <label class="search-field">검색
+          <input id="search" type="search" placeholder="실명 · 내용" />
+        </label>
+        <div class="admin-toolbar-actions">
+          <button type="button" class="btn btn-ghost" id="btn-pw">비밀번호 변경</button>
+          <button type="button" class="btn btn-ghost" id="btn-backup">백업 받기</button>
+          <button type="button" class="link-btn" id="btn-logout">로그아웃</button>
+        </div>
+        <p class="sub" id="backup-status">백업 확인 중…</p>
+      </div>
+
+      <div id="letter-list" class="letter-list"></div>
+      <p id="empty" class="sub" hidden>조건에 맞는 편지가 없어요.</p>
+
+      <a class="link-btn" href="/">← 우편함으로 돌아가기</a>
+    </section>
+  </main>
+
+  <dialog id="pw-dialog">
+    <form id="pw-form" method="dialog">
+      <h2>관리자 비밀번호 변경</h2>
+      <label>현재 비밀번호
+        <input name="currentPassword" type="password" required autocomplete="current-password" />
+      </label>
+      <label>새 비밀번호 <small>(4자 이상)</small>
+        <input name="newPassword" type="password" minlength="4" required autocomplete="new-password" />
+      </label>
+      <label>새 비밀번호 확인
+        <input name="newPassword2" type="password" minlength="4" required autocomplete="new-password" />
+      </label>
+      <div class="dlg-actions">
+        <button type="button" class="btn btn-ghost" data-close>취소</button>
+        <button type="submit" class="btn btn-primary">변경하기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="detail-dialog">
+    <div class="admin-detail">
+      <p class="route"><span id="d-sender"></span> → <span id="d-recipient"></span></p>
+      <p class="meta"><span id="d-stamp"></span> · <span id="d-date"></span> · <a id="d-board" href="#"></a></p>
+      <div class="paper-body" id="d-body"></div>
+    </div>
+    <div class="dlg-actions"><button class="btn btn-primary" data-close>닫기</button></div>
+  </dialog>
+
+  <div id="toast" role="status"></div>
+  <script src="/admin.js"></script>
+</body>
+</html>

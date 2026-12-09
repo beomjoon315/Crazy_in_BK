@@ -11,7 +11,8 @@ npm start        # http://localhost:3000
 ```
 
 - Node.js 22.5 이상 필요 (내장 SQLite 사용, 별도 DB 설치 불필요)
-- 환경변수: `PORT`(기본 3000), `DB_PATH`(기본 ./manito.db), `DEFAULT_REVEAL`(기본 공개일, 2026-12-25)
+- 환경변수: `PORT`(기본 3000), `DB_PATH`(기본 ./manito.db), `BACKUP_DIR`(기본 DB 옆 `backups`), `BACKUP_KEEP`(기본 48), `BACKUP_INTERVAL_MS`(기본 15분), `DEFAULT_REVEAL`(기본 공개일, 2026-12-25)
+- 회원, 편지, 관리자 비밀번호는 바뀔 때마다 `backups/latest.json`에 바로 저장되고, SQLite 스냅샷도 같이 남습니다. DB 파일이 없거나 비면 서버가 그 백업으로 되돌립니다. 관리자 화면에서 백업 파일을 받을 수 있습니다.
 
 ## 기능
 - 실명 + 비밀번호로 로그인 / 최초 등록 시 우편함 자동 생성
@@ -30,5 +31,5 @@ npm start        # http://localhost:3000
 2. [Render Dashboard → Blueprints](https://dashboard.render.com/blueprints)에서 저장소 연결
 3. `render.yaml` 그대로 배포 (싱가포르 리전, SQLite용 Disk 포함)
 
-- 환경변수: `PORT`(자동), `DB_PATH=/var/data/manito.db`, `DEFAULT_REVEAL`
-- SQLite 데이터를 유지하려면 **Starter 플랜 + Disk** 가 필요합니다 (Free는 잠자기·데이터 유실 가능)
+- 환경변수: `PORT`(자동), `DB_PATH=/var/data/manito.db`, `BACKUP_DIR=/var/data/backups`, `DEFAULT_REVEAL`
+- SQLite와 백업이 같은 Disk(`/var/data`)에 있어야 재배포 후에도 남습니다. Disk가 없는 Free 인스턴스는 파일이 지워지면 백업도 함께 사라집니다.
